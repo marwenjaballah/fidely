@@ -89,10 +89,15 @@ export function createApiClient(config: CreateApiClientConfig): AxiosInstance {
   })
 
   let isRefreshing = false
-  let refreshSubscribers: ((token: string) => void)[] = []
+  let refreshSubscribers: ((token: string | null, err?: unknown) => void)[] = []
 
   function onRefreshed(token: string) {
     refreshSubscribers.forEach((cb) => cb(token))
+    refreshSubscribers = []
+  }
+
+  function onRefreshFailed(err: unknown) {
+    refreshSubscribers.forEach((cb) => cb(null, err))
     refreshSubscribers = []
   }
 
@@ -107,22 +112,27 @@ export function createApiClient(config: CreateApiClientConfig): AxiosInstance {
         !reqConfig._retry &&
         !isAuthEndpoint(reqConfig.url)
       ) {
+        reqConfig._retry = true
         if (!isRefreshing) {
           isRefreshing = true
-          reqConfig._retry = true
           try {
             const newToken = await onRefresh()
             isRefreshing = false
             onRefreshed(newToken)
             reqConfig.headers.Authorization = `Bearer ${newToken}`
             return client(reqConfig)
-          } catch {
+          } catch (refreshErr) {
             isRefreshing = false
-            throw normalizeError(err)
+            onRefreshFailed(refreshErr)
+            throw normalizeError(refreshErr)
           }
         }
         return new Promise((resolve, reject) => {
-          refreshSubscribers.push((token: string) => {
+          refreshSubscribers.push((token: string | null, refreshErr?: unknown) => {
+            if (!token || refreshErr) {
+              reject(normalizeError(refreshErr ?? err))
+              return
+            }
             reqConfig.headers.Authorization = `Bearer ${token}`
             client(reqConfig).then(resolve).catch(reject)
           })
@@ -260,4 +270,23 @@ export function createCookieAuthApiClient(config: CreateCookieAuthApiClientConfi
   )
 
   return client
+}
+
+let sharedApiClient: AxiosInstance | null = null
+
+export function getApiBaseUrl(): string {
+  return (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+}
+
+/** Shared singleton API client so all stores share one 401 refresh lock. */
+export function getSharedApiClient(): AxiosInstance {
+  if (sharedApiClient) return sharedApiClient
+  const baseURL = getApiBaseUrl()
+  sharedApiClient = createCookieAuthApiClient({
+    baseURL,
+    useCookies: true,
+    refreshUrl: '/api/v1/authentication/refresh',
+    onRefresh: () => refreshAuthSession(baseURL),
+  })
+  return sharedApiClient
 }

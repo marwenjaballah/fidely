@@ -21,9 +21,9 @@ await i18next.use(Backend).init({
 })
 
 export const i18nMiddleware: MiddlewareHandler<Env> = async (c, next) => {
-  const lang = c.req.header('Accept-Language')?.split(',')[0] || 'en'
-  await i18next.changeLanguage(lang)
-  c.set('i18n', i18next)
+  const lang = c.req.header('Accept-Language')?.split(',')[0]?.trim() || 'en'
+  const requestI18n = i18next.cloneInstance({ lng: lang, initImmediate: false })
+  c.set('i18n', requestI18n)
   await next()
 }
 

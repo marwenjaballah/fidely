@@ -9,8 +9,7 @@ import { useAuth } from '@/features/auth/hooks/use-auth';
 import { FeedbackOverlay, FeedbackData } from '@/features/cashier/components/feedback-overlay';
 import { posAudio } from '@/features/cashier/lib/pos-audio';
 import { posHaptics } from '@/lib/haptics';
-import { createCookieAuthApiClient, refreshAuthSession } from '@/lib/api-client';
-import { AUTH_ROUTES } from '@/features/auth/services/auth-service';
+import { getSharedApiClient } from '@/lib/api-client';
 import { useI18n } from '@/lib/i18n';
 import { ResponsiveCashierView } from '@/features/cashier/components/responsive-cashier-view';
 import { CashierStoreInfo, RecentTx, CashierServiceOrder } from '@/features/cashier/components/mobile/cashier-mobile-view';
@@ -20,18 +19,8 @@ import {
   syncOfflineQueue,
 } from '@/features/cashier/lib/offline-queue';
 
-const baseURL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-let apiClient: ReturnType<typeof createCookieAuthApiClient> | null = null;
-
 function getCashierApiClient() {
-  if (apiClient) return apiClient;
-  apiClient = createCookieAuthApiClient({
-    baseURL,
-    useCookies: true,
-    refreshUrl: AUTH_ROUTES.refresh,
-    onRefresh: () => refreshAuthSession(baseURL),
-  });
-  return apiClient;
+  return getSharedApiClient();
 }
 
 export interface CashierScreenProps {

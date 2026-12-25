@@ -59,7 +59,6 @@ type LoginPayload = Parameters<AuthenticationService["signIn"]>[0];
 type ForgotPasswordPayload = Parameters<
   AuthenticationService["requestPasswordReset"]
 >[0];
-type RefreshPayload = Parameters<AuthenticationService["refreshSession"]>[0];
 type ResetPasswordServicePayload = Parameters<
   AuthenticationService["resetPassword"]
 >[0];
@@ -269,7 +268,7 @@ handler.openapi(googleOAuthCallbackSchema, async (c) => {
         ? 400
         : 401;
 
-    const errorData = (error as any)?.data;
+    const errorData = (error as { data?: { email?: string; fullName?: string } })?.data;
 
     return c.json(
       {
@@ -305,7 +304,7 @@ handler.openapi(googleOAuthTokensSchema, async (c) => {
         ? 400
         : 401;
 
-    const errorData = (error as any)?.data;
+    const errorData = (error as { data?: { email?: string; fullName?: string } })?.data;
 
     return c.json(
       {

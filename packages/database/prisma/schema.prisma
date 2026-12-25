@@ -29,10 +29,10 @@ model User {
   memberships         CustomerMembership[]
   cashierTransactions Transaction[]       @relation("CashierTransactions")
   cashierOrders       ServiceOrder[]       @relation("CashierServiceOrders")
-  referredByStore     Store?               @relation("StoreReferrals", fields: [referredByStoreId], references: [id])
+  referredByStore     Store?               @relation("StoreReferrals", fields: [referredByStoreId], references: [id], onDelete: SetNull)
 
-  @@index([email])
   @@index([phone])
+  @@index([referredByStoreId])
   @@map("users")
 }
 
@@ -56,6 +56,7 @@ model Store {
   selfServiceEnabled Boolean  @default(true)
   active             Boolean  @default(true)
   createdAt          DateTime @default(now())
+  updatedAt          DateTime @default(now()) @updatedAt
 
   // Relationships
   owner         User                 @relation("StoreOwner", fields: [ownerId], references: [id])
@@ -67,21 +68,40 @@ model Store {
   transactions  Transaction[]
   referredUsers User[]               @relation("StoreReferrals")
 
+  @@index([ownerId])
   @@map("stores")
 }
 
+enum JoinSource {
+  STORE_QR
+  REFERRAL
+  DIRECT
+  CASHIER_SCAN
+}
+
+enum TransactionType {
+  earn
+  redeem
+}
+
+enum VoucherStatus {
+  active
+  used
+  expired
+}
+
 model CustomerMembership {
-  id            String   @id @default(uuid())
+  id            String     @id @default(uuid())
   customerId    String
   storeId       String
-  pointsBalance Int      @default(0)
-  qrCodeToken   String   @unique
-  joinSource    String?  @default("DIRECT") // 'STORE_QR', 'REFERRAL', 'DIRECT', 'CASHIER_SCAN'
-  joinedAt      DateTime @default(now())
+  pointsBalance Int        @default(0)
+  qrCodeToken   String     @unique
+  joinSource    JoinSource @default(DIRECT)
+  joinedAt      DateTime   @default(now())
 
   // Relationships
-  customer      User           @relation(fields: [customerId], references: [id])
-  store         Store          @relation(fields: [storeId], references: [id])
+  customer      User           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  store         Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
   transactions  Transaction[]
   vouchers      Voucher[]
   serviceOrders ServiceOrder[]
@@ -99,9 +119,10 @@ model Reward {
   pointsCost  Int
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
 
   // Relationships
-  store    Store     @relation(fields: [storeId], references: [id])
+  store    Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
   vouchers Voucher[]
 
   @@index([storeId, active])
@@ -113,16 +134,16 @@ model Transaction {
   storeId        String
   cashierId      String
   membershipId   String
-  type           String // 'earn' or 'redeem'
-  amountTnd      Decimal? @db.Decimal(10, 3)
+  type           TransactionType
+  amountTnd      Decimal?        @db.Decimal(10, 3)
   pointsAffected Int
-  idempotencyKey String?  @unique
-  createdAt      DateTime @default(now())
+  idempotencyKey String?         @unique
+  createdAt      DateTime        @default(now())
 
   // Relationships
-  store        Store              @relation(fields: [storeId], references: [id])
+  store        Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
   cashier      User               @relation("CashierTransactions", fields: [cashierId], references: [id])
-  membership   CustomerMembership @relation(fields: [membershipId], references: [id])
+  membership   CustomerMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
   serviceOrder ServiceOrder?
 
   @@index([storeId, createdAt(sort: Desc)])
@@ -143,7 +164,7 @@ model MenuItem {
   available   Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  updatedAt   DateTime @default(now()) @updatedAt
 
   // Relationships
   store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
@@ -169,6 +190,7 @@ model ServiceOrder {
   status        ServiceOrderStatus @default(PREPARING)
   itemsSummary  String?
   createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @default(now()) @updatedAt
   readyAt       DateTime?
   completedAt   DateTime?
 
@@ -180,21 +202,22 @@ model ServiceOrder {
 
   @@index([storeId, status, createdAt(sort: Desc)])
   @@index([membershipId, status])
+  @@index([cashierId])
   @@map("service_orders")
 }
 
 model Voucher {
-  id           String    @id @default(uuid())
+  id           String        @id @default(uuid())
   membershipId String
   rewardId     String
-  code         String    @unique
-  status       String    @default("active") // 'active', 'used', 'expired'
-  issuedAt     DateTime  @default(now())
+  code         String        @unique
+  status       VoucherStatus @default(active)
+  issuedAt     DateTime      @default(now())
   usedAt       DateTime?
 
   // Relationships
-  membership CustomerMembership @relation(fields: [membershipId], references: [id])
-  reward     Reward             @relation(fields: [rewardId], references: [id])
+  membership CustomerMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  reward     Reward             @relation(fields: [rewardId], references: [id], onDelete: Cascade)
 
   @@index([membershipId, status])
   @@index([rewardId])

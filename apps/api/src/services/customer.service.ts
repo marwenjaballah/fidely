@@ -1,4 +1,5 @@
-import type { PrismaClient } from '@repo/database';
+import crypto from 'node:crypto';
+import type { JoinSource, PrismaClient } from '@repo/database';
 import { HTTPException } from 'hono/http-exception';
 
 export class CustomerService {
@@ -31,13 +32,34 @@ export class CustomerService {
           });
 
           if (store && store.active) {
-            await this.prisma.customerMembership.create({
-              data: {
+            const welcomeBonus = store.welcomePoints > 0 ? store.welcomePoints : 0;
+            await this.prisma.customerMembership.upsert({
+              where: {
+                customerStoreIdx: {
+                  customerId,
+                  storeId: store.id,
+                },
+              },
+              update: {},
+              create: {
                 customerId,
                 storeId: store.id,
-                pointsBalance: 0,
-                qrCodeToken: `${customerId}:${store.id}`,
+                pointsBalance: welcomeBonus,
+                qrCodeToken: crypto.randomUUID(),
                 joinSource: 'STORE_QR',
+                ...(welcomeBonus > 0
+                  ? {
+                      transactions: {
+                        create: {
+                          storeId: store.id,
+                          cashierId: store.ownerId,
+                          type: 'earn',
+                          pointsAffected: welcomeBonus,
+                          amountTnd: 0,
+                        },
+                      },
+                    }
+                  : {}),
               },
             });
           }
@@ -299,7 +321,7 @@ export class CustomerService {
   /**
    * Enrolls a customer in a store's loyalty program.
    */
-  async joinStore(customerId: string, storeId: string, joinSource: string = 'STORE_QR') {
+  async joinStore(customerId: string, storeId: string, joinSource: JoinSource = 'STORE_QR') {
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
     });
@@ -308,26 +330,20 @@ export class CustomerService {
       throw new HTTPException(404, { message: 'Store not found' });
     }
 
-    const existing = await this.prisma.customerMembership.findUnique({
+    const welcomeBonus = store.welcomePoints > 0 ? store.welcomePoints : 0;
+    const membership = await this.prisma.customerMembership.upsert({
       where: {
         customerStoreIdx: {
           customerId,
           storeId,
         },
       },
-    });
-
-    if (existing) {
-      return existing;
-    }
-
-    const welcomeBonus = (store as any).welcomePoints > 0 ? (store as any).welcomePoints : 0;
-    const membership = await this.prisma.customerMembership.create({
-      data: {
+      update: {},
+      create: {
         customerId,
         storeId,
         pointsBalance: welcomeBonus,
-        qrCodeToken: `${customerId}:${storeId}`,
+        qrCodeToken: crypto.randomUUID(),
         joinSource,
         ...(welcomeBonus > 0
           ? {
@@ -360,8 +376,8 @@ export class CustomerService {
       throw new HTTPException(404, { message: 'Membership not found for this customer.' });
     }
 
-    // Generate a fresh dynamic nonce
-    const randomNonce = Math.random().toString(36).substring(2, 8) + Date.now().toString(36).slice(-4);
+    // Generate a fresh dynamic cryptographic nonce
+    const randomNonce = crypto.randomBytes(6).toString('hex');
     const newQrCodeToken = `${customerId}:${membership.storeId}:${randomNonce}`;
 
     const updated = await this.prisma.customerMembership.update({

@@ -30,7 +30,7 @@ handler.openapi(getLoggedUserDataSchema, async (c) => {
       data: {
         id: data.id,
         email: data.email,
-        role: user.role ?? 'USER',
+        role: user.role ?? 'CUSTOMER',
         profile: {
           fullName: data.fullName ?? null,
           phone: data.phone ?? null,
@@ -52,10 +52,7 @@ handler.openapi(updateLoggedUserDataSchema, async (c) => {
     throw new HTTPException(401, { message: "Unauthorized" });
   }
 
-  const payload = await c.req.json<{
-    fullName?: string;
-    phone?: string;
-  }>();
+  const payload = c.req.valid("json");
 
   try {
     const usersService = new UsersService({ prisma });
@@ -65,7 +62,7 @@ handler.openapi(updateLoggedUserDataSchema, async (c) => {
       data: {
         id: data.id,
         email: data.email,
-        role: user.role ?? 'USER',
+        role: user.role ?? 'CUSTOMER',
         profile: {
           fullName: data.fullName ?? null,
           phone: data.phone ?? null,

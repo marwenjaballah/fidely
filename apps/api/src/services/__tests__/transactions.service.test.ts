@@ -43,6 +43,7 @@ describe('TransactionsService Security & Loyalty Engine', () => {
         updateMany: vi.fn(),
         findUniqueOrThrow: vi.fn(),
         create: vi.fn(),
+        upsert: vi.fn(),
       },
       transaction: {
         create: vi.fn().mockResolvedValue({ id: 'tx-1' }),
@@ -75,8 +76,8 @@ describe('TransactionsService Security & Loyalty Engine', () => {
       };
 
       mockPrisma.customerMembership.findUnique
-        .mockResolvedValueOnce(mockMem) // resolution by qrCodeToken
-        .mockResolvedValueOnce(mockMem); // inside $transaction by customerStoreIdx
+        .mockResolvedValueOnce(mockMem); // resolution by qrCodeToken
+      mockPrisma.customerMembership.upsert.mockResolvedValueOnce(mockMem);
 
       mockPrisma.customerMembership.update.mockResolvedValueOnce({
         id: 'mem-1',
@@ -181,8 +182,8 @@ describe('TransactionsService Security & Loyalty Engine', () => {
       };
 
       mockPrisma.customerMembership.findUnique
-        .mockResolvedValueOnce(mockMem)
         .mockResolvedValueOnce(mockMem);
+      mockPrisma.customerMembership.upsert.mockResolvedValueOnce(mockMem);
 
       mockPrisma.customerMembership.update.mockResolvedValueOnce({
         id: 'mem-1',

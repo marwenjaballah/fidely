@@ -94,20 +94,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML Pages / Navigations: Network First with cache fallback
+  // HTML Pages / Navigations: Network First with cache fallback (never cache authenticated portals)
   if (request.mode === 'navigate') {
+    const isProtectedPortal =
+      url.pathname.startsWith('/merchant') ||
+      url.pathname.startsWith('/admin') ||
+      url.pathname.startsWith('/customer') ||
+      url.pathname.startsWith('/cashier');
+
     event.respondWith(
       fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          if (!isProtectedPortal && networkResponse && networkResponse.status === 200) {
             const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
           }
           return networkResponse;
         })
         .catch(async () => {
-          const cached = await caches.match(request);
-          if (cached) return cached;
+          if (!isProtectedPortal) {
+            const cached = await caches.match(request);
+            if (cached) return cached;
+          }
           const fallback = await caches.match('/');
           if (fallback) return fallback;
           return new Response('Offline - Please reconnect to use Fidely', {

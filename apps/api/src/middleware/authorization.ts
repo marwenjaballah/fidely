@@ -140,10 +140,18 @@ async function enforceAuth(c: Parameters<MiddlewareHandler<Env>>[0], next: () =>
       return c.json({ error: 'Unauthorized' }, 401)
     }
 
+    const prisma = c.get('prisma')
+    const dbUser = prisma
+      ? await prisma.user.findUnique({
+          where: { id: user.id },
+          select: { role: true },
+        })
+      : null
+
     c.set('user', {
       id: user.id,
       email: user.email ?? undefined,
-      role: user.user_metadata?.role as string | undefined,
+      role: (dbUser?.role ?? (user.user_metadata?.role as string | undefined)),
     })
 
     await next()

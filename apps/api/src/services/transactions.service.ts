@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { PrismaClient, Prisma, Store } from '@repo/database';
 import { HTTPException } from 'hono/http-exception';
 import { normalizePhone, getPhoneSignificantDigits } from '../utils/phone.js';
@@ -247,11 +248,15 @@ export class TransactionsService {
       itemsSummary?: string | null;
     }
   ) {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
+    const now = new Date();
+    const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
     let nextOrderNumber = 101;
     if ((tx as any).serviceOrder) {
+      if (typeof (tx as any).$executeRaw === 'function') {
+        await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`service_order:${params.storeId}`}))`;
+      }
+
       const latestOrder = await (tx as any).serviceOrder.findFirst({
         where: {
           storeId: params.storeId,
@@ -315,52 +320,48 @@ export class TransactionsService {
     // 1. Authorize cashier and resolve store
     const store = await this.resolveAndValidateCashierStore(cashierId, cashierRole, storeId);
 
-    // 2. Check for duplicate offline-synced transaction if idempotencyKey is supplied
-    if (idempotencyKey && idempotencyKey.trim()) {
-      const existingTx = await this.prisma.transaction.findUnique({
-        where: { idempotencyKey: idempotencyKey.trim() },
-        include: { store: true, membership: { include: { customer: true } } },
-      });
-
-      if (existingTx) {
-        return {
-          newBalance: existingTx.membership.pointsBalance,
-          pointsIssued: existingTx.pointsAffected,
-          storeName: existingTx.store.name,
-          customerName: existingTx.membership.customer.fullName || existingTx.membership.customer.email,
-          serviceOrder: null,
-        };
-      }
-    }
-
     // 3. Validate customer and protect against cross-store card abuse
     const { customer, customerId } = await this.resolveCustomerAndMembership(qrToken, store);
 
     // 4. Calculate points according to this store's multiplier
     const pointsPerTnd = Number(store.pointsPerTnd || 10);
     const pointsToIssue = Math.max(1, Math.round(amountTnd * pointsPerTnd));
+    const trimmedKey = idempotencyKey?.trim() || undefined;
 
     return await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      if (trimmedKey) {
+        const existingTx = await tx.transaction.findUnique({
+          where: { idempotencyKey: trimmedKey },
+          include: { store: true, membership: { include: { customer: true } } },
+        });
+
+        if (existingTx) {
+          return {
+            newBalance: existingTx.membership.pointsBalance,
+            pointsIssued: existingTx.pointsAffected,
+            storeName: existingTx.store.name,
+            customerName: existingTx.membership.customer.fullName || existingTx.membership.customer.email,
+            serviceOrder: null,
+          };
+        }
+      }
+
       // Find or create customer membership strictly for target store
-      let membership = await tx.customerMembership.findUnique({
+      const membership = await tx.customerMembership.upsert({
         where: {
           customerStoreIdx: {
             customerId,
             storeId: store.id,
           },
         },
+        update: {},
+        create: {
+          customerId,
+          storeId: store.id,
+          pointsBalance: 0,
+          qrCodeToken: crypto.randomUUID(),
+        },
       });
-
-      if (!membership) {
-        membership = await tx.customerMembership.create({
-          data: {
-            customerId,
-            storeId: store.id,
-            pointsBalance: 0,
-            qrCodeToken: `${customerId}:${store.id}`,
-          },
-        });
-      }
 
       // Concurrency-safe atomic increment
       const updatedMembership = await tx.customerMembership.update({
@@ -506,14 +507,14 @@ export class TransactionsService {
       });
 
       // Create Voucher for customer marked as used immediately (if redeeming a catalog reward)
-      let voucherCode = `DEDUCT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      let voucherCode = `DEDUCT-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
       if (reward) {
         const now = new Date();
         const voucher = await tx.voucher.create({
           data: {
             membershipId: membership.id,
             rewardId: reward.id,
-            code: `VOUCHER-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+            code: `VOUCHER-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
             status: 'used',
             issuedAt: now,
             usedAt: now,

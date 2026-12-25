@@ -26,8 +26,7 @@ import {
 } from 'lucide-react';
 import { posAudio } from '../lib/pos-audio';
 import { posHaptics } from '@/lib/haptics';
-import { createCookieAuthApiClient, refreshAuthSession } from '@/lib/api-client';
-import { AUTH_ROUTES } from '@/features/auth/services/auth-service';
+import { getSharedApiClient } from '@/lib/api-client';
 import { useI18n } from '@/lib/i18n';
 
 interface StoreReward {
@@ -76,18 +75,8 @@ interface TransactionPanelProps {
 
 const PRESET_AMOUNTS = [5, 10, 15, 20, 30, 50, 100];
 
-const baseURL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-let client: ReturnType<typeof createCookieAuthApiClient> | null = null;
-
 function getApiClient() {
-  if (client) return client;
-  client = createCookieAuthApiClient({
-    baseURL,
-    useCookies: true,
-    refreshUrl: AUTH_ROUTES.refresh,
-    onRefresh: () => refreshAuthSession(baseURL),
-  });
-  return client;
+  return getSharedApiClient();
 }
 
 export function TransactionPanel({

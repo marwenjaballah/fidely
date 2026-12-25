@@ -5,8 +5,9 @@ import { HomePageContent } from "@/features/site/components/HomePageContent"
 export default async function HomePage() {
   const cookieStore = await cookies()
   const role = cookieStore.get("user_role")?.value
+  const accessToken = cookieStore.get("access_token")?.value
 
-  if (role) {
+  if (role && accessToken) {
     switch (role) {
       case "SUPER_ADMIN":
         redirect("/admin/overview")
@@ -15,9 +16,9 @@ export default async function HomePage() {
       case "CASHIER":
         redirect("/cashier")
       case "CUSTOMER":
-      case "USER":
-      default:
         redirect("/customer/overview")
+      default:
+        break
     }
   }
 

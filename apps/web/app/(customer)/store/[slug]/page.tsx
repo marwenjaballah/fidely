@@ -76,8 +76,8 @@ export default function CustomerStorePage({ params }: { params: Promise<{ slug: 
         localStorage.removeItem('fidely_pending_join_store')
       }
       router.push('/customer/overview')
-    } catch {
-      router.push('/customer/overview')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to join store. Please try again.')
     } finally {
       setJoining(false)
     }

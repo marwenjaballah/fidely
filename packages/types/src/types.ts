@@ -57,6 +57,7 @@ export type Database = {
           id: string
           phone: string | null
           postalCode: string | null
+          referredByStoreId: string | null
           role: Database["public"]["Enums"]["UserRole"]
           state: string | null
           streetAddress: string | null
@@ -71,6 +72,7 @@ export type Database = {
           id: string
           phone?: string | null
           postalCode?: string | null
+          referredByStoreId?: string | null
           role?: Database["public"]["Enums"]["UserRole"]
           state?: string | null
           streetAddress?: string | null
@@ -85,9 +87,307 @@ export type Database = {
           id?: string
           phone?: string | null
           postalCode?: string | null
+          referredByStoreId?: string | null
           role?: Database["public"]["Enums"]["UserRole"]
           state?: string | null
           streetAddress?: string | null
+          updatedAt?: string
+        }
+        Relationships: []
+      }
+      stores: {
+        Row: {
+          id: string
+          ownerId: string
+          name: string
+          slug: string
+          logoUrl: string | null
+          primaryColor: string
+          currency: string
+          pointsPerTnd: number
+          welcomePoints: number
+          selfServiceEnabled: boolean
+          active: boolean
+          createdAt: string
+          updatedAt: string
+        }
+        Insert: {
+          id?: string
+          ownerId: string
+          name: string
+          slug: string
+          logoUrl?: string | null
+          primaryColor?: string
+          currency?: string
+          pointsPerTnd?: number
+          welcomePoints?: number
+          selfServiceEnabled?: boolean
+          active?: boolean
+          createdAt?: string
+          updatedAt?: string
+        }
+        Update: {
+          id?: string
+          ownerId?: string
+          name?: string
+          slug?: string
+          logoUrl?: string | null
+          primaryColor?: string
+          currency?: string
+          pointsPerTnd?: number
+          welcomePoints?: number
+          selfServiceEnabled?: boolean
+          active?: boolean
+          createdAt?: string
+          updatedAt?: string
+        }
+        Relationships: []
+      }
+      customer_memberships: {
+        Row: {
+          id: string
+          customerId: string
+          storeId: string
+          pointsBalance: number
+          qrCodeToken: string
+          joinSource: Database["public"]["Enums"]["JoinSource"]
+          joinedAt: string
+        }
+        Insert: {
+          id?: string
+          customerId: string
+          storeId: string
+          pointsBalance?: number
+          qrCodeToken: string
+          joinSource?: Database["public"]["Enums"]["JoinSource"]
+          joinedAt?: string
+        }
+        Update: {
+          id?: string
+          customerId?: string
+          storeId?: string
+          pointsBalance?: number
+          qrCodeToken?: string
+          joinSource?: Database["public"]["Enums"]["JoinSource"]
+          joinedAt?: string
+        }
+        Relationships: []
+      }
+      rewards: {
+        Row: {
+          id: string
+          storeId: string
+          name: string
+          description: string | null
+          pointsCost: number
+          active: boolean
+          createdAt: string
+          updatedAt: string
+        }
+        Insert: {
+          id?: string
+          storeId: string
+          name: string
+          description?: string | null
+          pointsCost: number
+          active?: boolean
+          createdAt?: string
+          updatedAt?: string
+        }
+        Update: {
+          id?: string
+          storeId?: string
+          name?: string
+          description?: string | null
+          pointsCost?: number
+          active?: boolean
+          createdAt?: string
+          updatedAt?: string
+        }
+        Relationships: []
+      }
+      transactions: {
+        Row: {
+          id: string
+          storeId: string
+          cashierId: string
+          membershipId: string
+          type: Database["public"]["Enums"]["TransactionType"]
+          amountTnd: number | null
+          pointsAffected: number
+          idempotencyKey: string | null
+          createdAt: string
+        }
+        Insert: {
+          id?: string
+          storeId: string
+          cashierId: string
+          membershipId: string
+          type: Database["public"]["Enums"]["TransactionType"]
+          amountTnd?: number | null
+          pointsAffected: number
+          idempotencyKey?: string | null
+          createdAt?: string
+        }
+        Update: {
+          id?: string
+          storeId?: string
+          cashierId?: string
+          membershipId?: string
+          type?: Database["public"]["Enums"]["TransactionType"]
+          amountTnd?: number | null
+          pointsAffected?: number
+          idempotencyKey?: string | null
+          createdAt?: string
+        }
+        Relationships: []
+      }
+      menu_items: {
+        Row: {
+          id: string
+          storeId: string
+          name: string
+          description: string | null
+          category: string
+          price: number
+          imageUrl: string | null
+          available: boolean
+          sortOrder: number
+          createdAt: string
+          updatedAt: string
+        }
+        Insert: {
+          id?: string
+          storeId: string
+          name: string
+          description?: string | null
+          category?: string
+          price: number
+          imageUrl?: string | null
+          available?: boolean
+          sortOrder?: number
+          createdAt?: string
+          updatedAt?: string
+        }
+        Update: {
+          id?: string
+          storeId?: string
+          name?: string
+          description?: string | null
+          category?: string
+          price?: number
+          imageUrl?: string | null
+          available?: boolean
+          sortOrder?: number
+          createdAt?: string
+          updatedAt?: string
+        }
+        Relationships: []
+      }
+      service_orders: {
+        Row: {
+          id: string
+          storeId: string
+          membershipId: string
+          cashierId: string
+          transactionId: string | null
+          orderNumber: number
+          status: Database["public"]["Enums"]["ServiceOrderStatus"]
+          itemsSummary: string | null
+          createdAt: string
+          updatedAt: string
+          readyAt: string | null
+          completedAt: string | null
+        }
+        Insert: {
+          id?: string
+          storeId: string
+          membershipId: string
+          cashierId: string
+          transactionId?: string | null
+          orderNumber: number
+          status?: Database["public"]["Enums"]["ServiceOrderStatus"]
+          itemsSummary?: string | null
+          createdAt?: string
+          updatedAt?: string
+          readyAt?: string | null
+          completedAt?: string | null
+        }
+        Update: {
+          id?: string
+          storeId?: string
+          membershipId?: string
+          cashierId?: string
+          transactionId?: string | null
+          orderNumber?: number
+          status?: Database["public"]["Enums"]["ServiceOrderStatus"]
+          itemsSummary?: string | null
+          createdAt?: string
+          updatedAt?: string
+          readyAt?: string | null
+          completedAt?: string | null
+        }
+        Relationships: []
+      }
+      vouchers: {
+        Row: {
+          id: string
+          membershipId: string
+          rewardId: string
+          code: string
+          status: Database["public"]["Enums"]["VoucherStatus"]
+          issuedAt: string
+          usedAt: string | null
+        }
+        Insert: {
+          id?: string
+          membershipId: string
+          rewardId: string
+          code: string
+          status?: Database["public"]["Enums"]["VoucherStatus"]
+          issuedAt?: string
+          usedAt?: string | null
+        }
+        Update: {
+          id?: string
+          membershipId?: string
+          rewardId?: string
+          code?: string
+          status?: Database["public"]["Enums"]["VoucherStatus"]
+          issuedAt?: string
+          usedAt?: string | null
+        }
+        Relationships: []
+      }
+      reviews: {
+        Row: {
+          id: string
+          name: string
+          company: string | null
+          rating: number
+          title: string | null
+          message: string | null
+          createdAt: string
+          updatedAt: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          company?: string | null
+          rating: number
+          title?: string | null
+          message?: string | null
+          createdAt?: string
+          updatedAt?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          company?: string | null
+          rating?: number
+          title?: string | null
+          message?: string | null
+          createdAt?: string
           updatedAt?: string
         }
         Relationships: []
@@ -101,6 +401,10 @@ export type Database = {
     }
     Enums: {
       UserRole: "SUPER_ADMIN" | "MERCHANT" | "CASHIER" | "CUSTOMER"
+      ServiceOrderStatus: "PREPARING" | "READY" | "COMPLETED" | "CANCELLED"
+      JoinSource: "STORE_QR" | "REFERRAL" | "DIRECT" | "CASHIER_SCAN"
+      TransactionType: "earn" | "redeem"
+      VoucherStatus: "active" | "used" | "expired"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -229,6 +533,10 @@ export const Constants = {
   public: {
     Enums: {
       UserRole: ["SUPER_ADMIN", "MERCHANT", "CASHIER", "CUSTOMER"],
+      ServiceOrderStatus: ["PREPARING", "READY", "COMPLETED", "CANCELLED"],
+      JoinSource: ["STORE_QR", "REFERRAL", "DIRECT", "CASHIER_SCAN"],
+      TransactionType: ["earn", "redeem"],
+      VoucherStatus: ["active", "used", "expired"],
     },
   },
 } as const

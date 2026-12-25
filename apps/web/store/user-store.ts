@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { createCookieAuthApiClient, refreshAuthSession, ApiError } from '@/lib/api-client'
+import { getSharedApiClient, ApiError } from '@/lib/api-client'
 import {
   USER_ROUTES,
   type BackendUserProfile,
@@ -18,19 +18,8 @@ export interface UserState {
   invalidateUser: () => void
 }
 
-const baseURL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '')
-
-let userClient: ReturnType<typeof createCookieAuthApiClient> | null = null
-
 function getUserClient() {
-  if (userClient) return userClient
-  userClient = createCookieAuthApiClient({
-    baseURL,
-    useCookies: true,
-    refreshUrl: AUTH_ROUTES.refresh,
-    onRefresh: () => refreshAuthSession(baseURL),
-  })
-  return userClient
+  return getSharedApiClient()
 }
 
 export const useUserStore = create<UserState>((set, get) => ({

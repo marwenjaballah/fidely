@@ -29,11 +29,10 @@ export function resolveCorsOrigin(origin: string | null | undefined): string | n
         try {
           const allowedUrl = new URL(allowed)
           const originUrl = new URL(origin)
-          // Exact match or same origin (protocol + host)
-          return originUrl.origin === allowedUrl.origin || origin.startsWith(allowed)
+          // Strict origin match (protocol + host + port)
+          return originUrl.origin === allowedUrl.origin
         } catch {
-          // If URL parsing fails, do simple string comparison
-          return origin === allowed || origin.startsWith(allowed)
+          return origin === allowed
         }
       })
 

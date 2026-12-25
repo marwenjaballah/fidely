@@ -27,8 +27,11 @@ export default async function seedDev() {
     },
   });
 
-  // 3. Create a Reward for the store
-  const reward = await prisma.reward.create({
+  // 3. Create or reuse a Reward for the store
+  const existingReward = await prisma.reward.findFirst({
+    where: { storeId: store.id, name: 'Free Coffee' },
+  });
+  const reward = existingReward ?? await prisma.reward.create({
     data: {
       storeId: store.id,
       name: 'Free Coffee',
@@ -37,7 +40,7 @@ export default async function seedDev() {
     },
   });
 
-  // 4. Create a Customer User
+  // 4. Create a Customer User and membership
   const customer = await prisma.user.upsert({
     where: { email: 'customer@fidely.test' },
     update: {},
@@ -48,20 +51,39 @@ export default async function seedDev() {
     },
   });
 
-  // 5. Create a Cashier User
-  const cashier = await prisma.user.upsert({
-    where: { email: 'cashier@fidely.test' },
+  const membership = await prisma.customerMembership.upsert({
+    where: {
+      customerStoreIdx: {
+        customerId: customer.id,
+        storeId: store.id,
+      },
+    },
     update: {},
+    create: {
+      customerId: customer.id,
+      storeId: store.id,
+      qrCodeToken: `${customer.id}:${store.id}`,
+      joinSource: 'DIRECT',
+    },
+  });
+
+  // 5. Create a Cashier User and link to store
+  await prisma.user.upsert({
+    where: { email: 'cashier@fidely.test' },
+    update: {
+      cashierStores: { connect: { id: store.id } },
+    },
     create: {
       email: 'cashier@fidely.test',
       fullName: 'Test Cashier',
       role: 'CASHIER',
+      cashierStores: { connect: { id: store.id } },
     },
   });
 
   console.log('✅ Seeding complete!');
   console.log('--- Test Data ---');
   console.log(`Store Link: http://localhost:3000/store/${store.slug}`);
-  console.log(`Customer QR Token for testing: ${customer.id}:${store.id}`);
+  console.log(`Customer QR Token for testing: ${membership.qrCodeToken}`);
   console.log(`Reward ID for testing: ${reward.id}`);
 }

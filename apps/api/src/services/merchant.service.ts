@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import type { PrismaClient } from '@repo/database';
+import { HTTPException } from 'hono/http-exception';
 import { getSupabaseServiceClient } from '../lib/supabase.js';
 import { generateUniqueSlug } from '../lib/slug.js';
 import { normalizePhone, getPhoneSignificantDigits } from '../utils/phone.js';
@@ -295,89 +297,70 @@ export class MerchantService {
     }
 
     const serviceClient = getSupabaseServiceClient();
-    let authUserId: string | null = null;
-    const initialPassword = data.password || 'Cashier@123456';
+    const initialPassword = data.password || crypto.randomBytes(24).toString('base64url');
 
-    // 1. Try to create user in Supabase Auth
-    try {
-      const { data: authData, error: createError } = await serviceClient.auth.admin.createUser({
-        email: data.email,
-        password: initialPassword,
-        email_confirm: true,
-        user_metadata: {
-          role: 'CASHIER',
+    const existingDbUser = await this.prisma.user.findUnique({
+      where: { email: data.email },
+      select: { id: true, role: true },
+    });
+
+    if (existingDbUser) {
+      if (existingDbUser.role !== 'CASHIER') {
+        throw new HTTPException(409, {
+          message: 'An account with this email already exists with a different role.',
+        });
+      }
+
+      const linkedUser = await this.prisma.user.update({
+        where: { id: existingDbUser.id },
+        data: {
           fullName: data.fullName,
-          phone: data.phone || null,
+          phone: normalizedPhone ?? undefined,
+          cashierStores: {
+            connect: { id: storeId },
+          },
         },
       });
 
-      if (createError) {
-        // If user already exists in Supabase, look them up
-        const isAlreadyRegistered =
-          createError.message?.toLowerCase().includes('already') ||
-          createError.message?.toLowerCase().includes('exists');
-
-        if (isAlreadyRegistered) {
-          const existingDbUser = await this.prisma.user.findUnique({
-            where: { email: data.email },
-          });
-
-          if (existingDbUser) {
-            authUserId = existingDbUser.id;
-            // Update password in Supabase if a specific password was provided
-            if (data.password) {
-              await serviceClient.auth.admin.updateUserById(authUserId, {
-                password: data.password,
-                user_metadata: { role: 'CASHIER', fullName: data.fullName },
-              });
-            }
-          } else {
-            // Search in Supabase users
-            const { data: userList } = await serviceClient.auth.admin.listUsers();
-            const users: any[] = (userList as any)?.users || [];
-            const matched = users.find((u: any) => u.email === data.email);
-            if (matched && matched.id) {
-              const matchedId: string = String(matched.id);
-              authUserId = matchedId;
-              if (data.password) {
-                await serviceClient.auth.admin.updateUserById(matchedId, {
-                  password: data.password,
-                  user_metadata: { role: 'CASHIER', fullName: data.fullName },
-                });
-              }
-            } else {
-              throw new Error(createError.message);
-            }
-          }
-        } else {
-          throw new Error(createError.message);
-        }
-      } else if (authData?.user) {
-        authUserId = authData.user.id;
-      }
-    } catch (err: any) {
-      // If Supabase call failed with non-handled error
-      if (!authUserId) {
-        throw new Error(err.message || 'Failed to create auth user');
-      }
+      return {
+        id: linkedUser.id,
+        fullName: linkedUser.fullName,
+        email: linkedUser.email,
+        phone: linkedUser.phone,
+        createdAt: linkedUser.createdAt.toISOString(),
+      };
     }
 
+    const { data: authData, error: createError } = await serviceClient.auth.admin.createUser({
+      email: data.email,
+      password: initialPassword,
+      email_confirm: true,
+      user_metadata: {
+        role: 'CASHIER',
+        fullName: data.fullName,
+        phone: data.phone || null,
+      },
+    });
+
+    if (createError) {
+      const isAlreadyRegistered =
+        createError.message?.toLowerCase().includes('already') ||
+        createError.message?.toLowerCase().includes('exists');
+      if (isAlreadyRegistered) {
+        throw new HTTPException(409, {
+          message: 'An account with this email already exists.',
+        });
+      }
+      throw new Error(createError.message || 'Failed to create auth user');
+    }
+
+    const authUserId = authData?.user?.id;
     if (!authUserId) {
       throw new Error('Failed to resolve user ID for cashier.');
     }
 
-    // 2. Upsert in Prisma and link to this store
-    const user = await this.prisma.user.upsert({
-      where: { id: authUserId },
-      update: {
-        role: 'CASHIER',
-        fullName: data.fullName,
-        phone: normalizedPhone ?? undefined,
-        cashierStores: {
-          connect: { id: storeId },
-        },
-      },
-      create: {
+    const user = await this.prisma.user.create({
+      data: {
         id: authUserId,
         email: data.email,
         fullName: data.fullName,

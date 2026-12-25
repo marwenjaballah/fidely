@@ -20,9 +20,12 @@ function getApiBaseUrl() {
 
 export async function GET(request: Request) {
   const expectedSecret = getExpectedSecret();
-  const providedSecret = getBearerToken(request);
+  if (!expectedSecret) {
+    return NextResponse.json({ ok: false, error: "CRON_SECRET is not configured" }, { status: 500 });
+  }
 
-  if (expectedSecret && providedSecret !== expectedSecret) {
+  const providedSecret = getBearerToken(request);
+  if (providedSecret !== expectedSecret) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
@@ -41,15 +44,11 @@ export async function GET(request: Request) {
     const res = await fetch(url, { cache: "no-store" });
     const elapsedMs = Date.now() - startedAt;
 
-    const text = await res.text();
-
     return NextResponse.json(
       {
         ok: res.ok,
         status: res.status,
         elapsedMs,
-        target: url.toString(),
-        body: text,
       },
       { status: res.ok ? 200 : 502 }
     );

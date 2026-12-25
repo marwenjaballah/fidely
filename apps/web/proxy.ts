@@ -3,12 +3,26 @@ import type { NextRequest } from 'next/server';
 
 const AUTH_PATHS = ['/auth/login', '/auth/sign-up', '/auth/forgot-password', '/auth/reset-password'];
 
+function isJwtExpired(token: string): boolean {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3 || !parts[1]) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64)) as { exp?: number };
+    if (typeof payload.exp !== 'number') return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
+
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const role = request.cookies.get('user_role')?.value;
   const accessToken = request.cookies.get('access_token')?.value;
-  const isAuthenticated = Boolean(role || accessToken);
+  const hasValidToken = Boolean(accessToken && !isJwtExpired(accessToken));
+  const isAuthenticated = hasValidToken || Boolean(role && !accessToken);
 
   // 1. If authenticated user tries to access login or sign-up, redirect to appropriate portal
   if (isAuthenticated && AUTH_PATHS.some((p) => pathname.startsWith(p))) {
@@ -59,6 +73,15 @@ export default function proxy(request: NextRequest) {
       const loginUrl = new URL('/auth/login', request.url);
       loginUrl.searchParams.set('redirect', pathname);
       return NextResponse.redirect(loginUrl);
+    }
+
+    if (role && role !== 'CUSTOMER' && role !== 'SUPER_ADMIN') {
+      if (role === 'MERCHANT') {
+        return NextResponse.redirect(new URL('/merchant/overview', request.url));
+      }
+      if (role === 'CASHIER') {
+        return NextResponse.redirect(new URL('/cashier', request.url));
+      }
     }
   }
 

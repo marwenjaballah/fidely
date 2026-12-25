@@ -31,28 +31,34 @@ export class AdminService {
       this.prisma.user.count({ where: { referredByStoreId: { not: null } } }).catch(() => 0),
     ])
 
-    const transactions = await this.prisma.transaction.findMany({
-      select: {
-        type: true,
-        pointsAffected: true,
-        amountTnd: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 500,
-    })
+    const fourteenDaysAgo = new Date();
+    fourteenDaysAgo.setUTCDate(fourteenDaysAgo.getUTCDate() - 13);
+    fourteenDaysAgo.setUTCHours(0, 0, 0, 0);
 
-    const totalPointsIssued = transactions
-      .filter((t) => t.type === 'earn')
-      .reduce((sum, t) => sum + t.pointsAffected, 0)
+    const [earnAgg, redeemAgg, recentTransactions] = await Promise.all([
+      this.prisma.transaction.aggregate({
+        where: { type: 'earn' },
+        _sum: { pointsAffected: true, amountTnd: true },
+      }),
+      this.prisma.transaction.aggregate({
+        where: { type: 'redeem' },
+        _sum: { pointsAffected: true },
+      }),
+      this.prisma.transaction.findMany({
+        where: { createdAt: { gte: fourteenDaysAgo } },
+        select: {
+          type: true,
+          pointsAffected: true,
+          amountTnd: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
 
-    const totalPointsRedeemed = transactions
-      .filter((t) => t.type === 'redeem')
-      .reduce((sum, t) => sum + Math.abs(t.pointsAffected), 0)
-
-    const totalVolumeTnd = transactions
-      .filter((t) => t.amountTnd !== null)
-      .reduce((sum, t) => sum + Number(t.amountTnd || 0), 0)
+    const totalPointsIssued = earnAgg._sum.pointsAffected ?? 0;
+    const totalPointsRedeemed = Math.abs(redeemAgg._sum.pointsAffected ?? 0);
+    const totalVolumeTnd = Number(earnAgg._sum.amountTnd ?? 0);
 
     // Calculate store customer acquisition breakdown
     const storesWithReferrals = await this.prisma.store.findMany({
@@ -96,7 +102,7 @@ export class AdminService {
       dailyVolumeMap.set(dateStr, { date: dateStr, issued: 0, redeemed: 0, volumeTnd: 0 })
     }
 
-    transactions.forEach((t) => {
+    recentTransactions.forEach((t) => {
       const dateStr = t.createdAt.toISOString().split('T')[0] || ''
       if (dailyVolumeMap.has(dateStr)) {
         const item = dailyVolumeMap.get(dateStr)
@@ -138,6 +144,7 @@ export class AdminService {
    */
   async getAllStores() {
     const stores = await this.prisma.store.findMany({
+      take: 200,
       include: {
         owner: {
           select: {

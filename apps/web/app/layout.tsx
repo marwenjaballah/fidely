@@ -5,7 +5,6 @@ import { Analytics } from '@vercel/analytics/next'
 import { ThemeProvider } from "@/components/common/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
 import { strings } from '@/lib/strings'
-import { BRAND_LOGO_SRC } from '@/lib/brand'
 import { I18nProvider } from "@/lib/i18n"
 import { PwaRegister } from "@/components/pwa/pwa-register"
 import { PWAInstallPrompt } from "@/components/pwa/pwa-install-prompt"
@@ -45,8 +44,6 @@ export const viewport: Viewport = {
   ],
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
 }
 

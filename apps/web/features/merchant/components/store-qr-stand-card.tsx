@@ -79,6 +79,15 @@ export function StoreQRStandCard({ store }: StoreQRStandCardProps) {
       return;
     }
 
+    const escapeHtml = (value: string) =>
+      value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    const safeStoreName = escapeHtml(store.name);
+
     const welcomeBonusHtml = welcomePoints > 0 ? `
       <div class="welcome-gift-badge">
         ✨ GET +${welcomePoints} FREE WELCOME POINTS ON SIGNUP!
@@ -89,7 +98,7 @@ export function StoreQRStandCard({ store }: StoreQRStandCardProps) {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>${store.name} - Counter Stand (A5/A6 Print)</title>
+          <title>${safeStoreName} - Counter Stand (A5/A6 Print)</title>
           <style>
             @page {
               size: A5 portrait;
@@ -245,7 +254,7 @@ export function StoreQRStandCard({ store }: StoreQRStandCardProps) {
 
             <div class="header">
               <div class="brand-badge">Loyalty Pass</div>
-              <div class="store-name">${store.name}</div>
+              <div class="store-name">${safeStoreName}</div>
               <div class="multiplier-tag">1 TND Spent = ${pointsPerTnd} Reward Points</div>
               ${welcomeBonusHtml}
             </div>

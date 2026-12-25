@@ -1,6 +1,5 @@
 import { create } from 'zustand'
-import { createCookieAuthApiClient, refreshAuthSession, ApiError } from '@/lib/api-client'
-import { AUTH_ROUTES } from '@/features/auth/services/auth-service'
+import { getSharedApiClient, getApiBaseUrl, ApiError } from '@/lib/api-client'
 
 export interface Reward {
   id: string
@@ -99,7 +98,6 @@ export interface CustomerState {
   refreshQrToken: (membershipId: string) => Promise<string>
 }
 
-const baseURL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 const OFFLINE_PASS_CACHE_KEY = 'fidely_customer_offline_pass'
 
 function getInitialOfflineState() {
@@ -120,25 +118,14 @@ function getInitialOfflineState() {
   return { memberships: [], activeMembership: null, availableStores: [] }
 }
 
-let customerClient: ReturnType<typeof createCookieAuthApiClient> | null = null
-
 function getCustomerClient() {
-  if (customerClient) return customerClient
-  customerClient = createCookieAuthApiClient({
-    baseURL,
-    useCookies: true,
-    refreshUrl: AUTH_ROUTES.refresh,
-    onRefresh: () => refreshAuthSession(baseURL),
-  })
-  return customerClient
+  return getSharedApiClient()
 }
 
-const initialOffline = getInitialOfflineState()
-
 export const useCustomerStore = create<CustomerState>((set, get) => ({
-  memberships: initialOffline.memberships,
-  activeMembership: initialOffline.activeMembership,
-  availableStores: initialOffline.availableStores,
+  memberships: [],
+  activeMembership: null,
+  availableStores: [],
   activeOrders: [],
   loading: false,
   error: null,
@@ -311,7 +298,7 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
         throw new Error('Please enter a valid store link or identifier.')
       }
 
-      const res = await fetch(`${baseURL}/api/v1/customer/store/${encodeURIComponent(cleanSlug)}`)
+      const res = await fetch(`${getApiBaseUrl()}/api/v1/customer/store/${encodeURIComponent(cleanSlug)}`)
       if (!res.ok) {
         throw new Error(`Store "${cleanSlug}" not found. Please verify the link.`)
       }

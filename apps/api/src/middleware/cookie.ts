@@ -1,5 +1,5 @@
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
-import type { MiddlewareHandler } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import { env } from '../config/env.js'
 import type { Env } from '../types/index.js'
 import type { MiddlewareDefinition } from './types.js'
@@ -30,9 +30,9 @@ export const cookieMiddleware: MiddlewareHandler<Env> = async (c, next) => {
   await next()
 }
 
-export const getCookieHelper = (c: any, name: string) => getCookie(c, name)
+export const getCookieHelper = (c: Context<Env>, name: string) => getCookie(c, name)
 
-export const setCookieHelper = (c: any, name: string, value: string, options?: CookieOptions) => {
+export const setCookieHelper = (c: Context<Env>, name: string, value: string, options?: CookieOptions) => {
   const baseOptions: CookieOptions = {
     httpOnly: true,
     secure: env.NODE_ENV === 'production',
@@ -46,7 +46,7 @@ export const setCookieHelper = (c: any, name: string, value: string, options?: C
 /** Set auth tokens as HTTP-only cookies. Access token uses expiresIn (seconds); refresh uses long maxAge.
  *  Also sets a readable user_role cookie (not httpOnly) so the Next.js middleware can gate routes. */
 export const setAuthCookies = (
-  c: any,
+  c: Context<Env>,
   accessToken: string,
   refreshToken: string,
   expiresInSeconds: number,
@@ -79,13 +79,13 @@ export const setAuthCookies = (
 }
 
 /** Clear auth cookies (logout). */
-export const clearAuthCookies = (c: any) => {
+export const clearAuthCookies = (c: Context<Env>) => {
   deleteCookie(c, AUTH_COOKIE_NAMES.accessToken, { path: '/' })
   deleteCookie(c, AUTH_COOKIE_NAMES.refreshToken, { path: '/' })
   deleteCookie(c, AUTH_COOKIE_NAMES.userRole, { path: '/' })
 }
 
-export const deleteCookieHelper = (c: any, name: string) => deleteCookie(c, name)
+export const deleteCookieHelper = (c: Context<Env>, name: string) => deleteCookie(c, name)
 
 const definition: MiddlewareDefinition = {
   name: 'cookies',

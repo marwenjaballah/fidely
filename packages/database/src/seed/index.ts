@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 
 import { prisma } from '../index.js';
 import seedDev from './development.js';
+import seedStaging from './staging.js';
 import seedProd from './production.js';
 
 const options: { environment: { type: 'string' } } = {
@@ -19,7 +20,7 @@ async function main() {
       break;
     case 'staging':
       /** data for your staging */
-      await seedDev();
+      await seedStaging();
       break;
     case 'development':
       /** data for your development */

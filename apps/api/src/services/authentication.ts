@@ -85,7 +85,7 @@ export class AuthenticationService {
   }
 
   async registerUser(payload: RegisterPayload) {
-    const role: DbUserRole = payload.role ?? 'CUSTOMER';
+    const role: DbUserRole = payload.role === 'MERCHANT' ? 'MERCHANT' : 'CUSTOMER';
     const profileMetadata = this.pickProfileFields(payload);
 
     const { data, error } = await this.supabase.auth.signUp({
@@ -379,11 +379,40 @@ export class AuthenticationService {
     return dbUser;
   }
 
+  private isAllowedOAuthRedirect(targetUrl: string): boolean {
+    try {
+      const target = new URL(targetUrl);
+      const allowedRaw = [
+        this.oauthRedirectTo,
+        env.WEB_URL,
+        ...(env.ALLOWED_ORIGINS ? env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()) : []),
+      ].filter((v): v is string => Boolean(v));
+
+      if (allowedRaw.length === 0) {
+        return false;
+      }
+
+      return allowedRaw.some((allowed) => {
+        try {
+          return new URL(allowed).origin === target.origin;
+        } catch {
+          return false;
+        }
+      });
+    } catch {
+      return false;
+    }
+  }
+
   async getGoogleOAuthUrl(payload: GoogleOAuthPayload) {
     const redirectTo = payload.redirectTo || this.oauthRedirectTo;
     
     if (!redirectTo) {
       throw new Error('OAuth redirect URL is not configured');
+    }
+
+    if (payload.redirectTo && !this.isAllowedOAuthRedirect(payload.redirectTo)) {
+      throw new HTTPException(400, { message: 'Invalid OAuth redirect URL' });
     }
 
     // Use Supabase's signInWithOAuth - it will handle PKCE flow
@@ -464,11 +493,10 @@ export class AuthenticationService {
       throw err;
     }
 
+    const requestedRole: DbUserRole = payload.role === 'MERCHANT' ? 'MERCHANT' : 'CUSTOMER';
     const role: DbUserRole =
       (existingUser?.role as DbUserRole | undefined) ??
-      payload.role ??
-      (googleProfile?.role as DbUserRole | undefined) ??
-      'CUSTOMER';
+      requestedRole;
 
     // Upsert user in database
     const syncedUser = await this.upsertUserFromSupabase(user, {
@@ -542,11 +570,10 @@ export class AuthenticationService {
       throw err;
     }
 
+    const requestedRole: DbUserRole = payload.role === 'MERCHANT' ? 'MERCHANT' : 'CUSTOMER';
     const role: DbUserRole =
       (existingUser?.role as DbUserRole | undefined) ??
-      payload.role ??
-      (googleProfile?.role as DbUserRole | undefined) ??
-      'CUSTOMER';
+      requestedRole;
 
     // Upsert user in database
     const syncedUser = await this.upsertUserFromSupabase(user, {

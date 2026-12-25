@@ -1,6 +1,5 @@
 import { create } from 'zustand'
-import { createCookieAuthApiClient, refreshAuthSession, ApiError } from '@/lib/api-client'
-import { AUTH_ROUTES } from '@/features/auth/services/auth-service'
+import { getSharedApiClient, ApiError } from '@/lib/api-client'
 
 export interface AdminKpis {
   totalUsers: number
@@ -109,19 +108,8 @@ export interface AdminState {
   fetchTransactions: () => Promise<void>
 }
 
-const baseURL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '')
-
-let adminClient: ReturnType<typeof createCookieAuthApiClient> | null = null
-
 function getAdminClient() {
-  if (adminClient) return adminClient
-  adminClient = createCookieAuthApiClient({
-    baseURL,
-    useCookies: true,
-    refreshUrl: AUTH_ROUTES.refresh,
-    onRefresh: () => refreshAuthSession(baseURL),
-  })
-  return adminClient
+  return getSharedApiClient()
 }
 
 export const useAdminStore = create<AdminState>((set, get) => ({

@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { Constants } from "@repo/types";
 
 const userRoleEnum = z.enum(Constants.public.Enums.UserRole);
+const publicSignupRoleEnum = z.enum(["CUSTOMER", "MERCHANT"]);
 
 const userProfileRequestSchema = z.object({
   fullName: z.string().min(1).max(120).optional(),
@@ -59,7 +60,7 @@ export const registerUserSchema = createRoute({
           schema: z.object({
             email: z.string().email(),
             password: z.string().min(8).max(72),
-            role: userRoleEnum.optional(),
+            role: publicSignupRoleEnum.optional(),
             referredByStoreId: z.string().optional(),
           }).extend(userProfileRequestSchema.shape),
         },
@@ -422,7 +423,7 @@ export const googleOAuthCallbackSchema = createRoute({
           schema: z.object({
             code: z.string().min(1),
             state: z.string().optional(),
-            role: z.enum(["CUSTOMER", "MERCHANT", "CASHIER"]).optional(),
+            role: publicSignupRoleEnum.optional(),
             intent: z.enum(["login", "signup"]).optional(),
             referredByStoreId: z.string().optional(),
           }),
@@ -488,7 +489,7 @@ export const googleOAuthTokensSchema = createRoute({
           schema: z.object({
             accessToken: z.string().min(1),
             refreshToken: z.string().optional(),
-            role: z.enum(["CUSTOMER", "MERCHANT", "CASHIER"]).optional(),
+            role: publicSignupRoleEnum.optional(),
             intent: z.enum(["login", "signup"]).optional(),
             referredByStoreId: z.string().optional(),
           }),

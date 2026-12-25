@@ -24,7 +24,7 @@ const servicesMiddleware: MiddlewareHandler<Env> = async (c, next) => {
 
 app.use('*', servicesMiddleware)
 
-app.get('/favicon.svg', (c) =>
+app.get('/favicon.svg', (_c) =>
   new Response(FAVICON_SVG, {
     status: 200,
     headers: FAVICON_HEADERS,

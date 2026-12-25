@@ -89,17 +89,15 @@ export class UsersService {
   async deleteLoggedUser(id: string) {
     const serviceClient = getSupabaseServiceClient();
 
-    // First delete from Supabase Auth (primary source of truth)
-    const { error } = await serviceClient.auth.admin.deleteUser(id);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.delete({
+        where: { id },
+      });
 
-    if (error) {
-      // Surface a clear error so the caller can handle / log it
-      throw new Error(error.message);
-    }
-
-    // Then delete the corresponding record from our local `user` table
-    await this.prisma.user.delete({
-      where: { id },
+      const { error } = await serviceClient.auth.admin.deleteUser(id);
+      if (error) {
+        throw new Error(error.message);
+      }
     });
   }
 }

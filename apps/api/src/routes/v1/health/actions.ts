@@ -44,7 +44,8 @@ handler.openapi(healthSchema, async (c) => {
   try {
     const supabaseStart = Date.now();
     // Simple API call to verify Supabase is reachable
-    const { error } = await supabase.auth.getSession();
+    const { error: sessionError } = await supabase.auth.getSession();
+    void sessionError;
     const supabaseLatency = Date.now() - supabaseStart;
     
     // Even if there's no session (which is expected), if we get a response, it's healthy

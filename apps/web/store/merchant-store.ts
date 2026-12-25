@@ -1,6 +1,5 @@
 import { create } from 'zustand'
-import { createCookieAuthApiClient, refreshAuthSession, ApiError } from '@/lib/api-client'
-import { AUTH_ROUTES } from '@/features/auth/services/auth-service'
+import { getSharedApiClient, ApiError } from '@/lib/api-client'
 
 export interface Store {
   id: string
@@ -166,19 +165,8 @@ export interface MerchantState {
   ) => Promise<StoreTransactionsResponse>
 }
 
-const baseURL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '')
-
-let merchantClient: ReturnType<typeof createCookieAuthApiClient> | null = null
-
 function getMerchantClient() {
-  if (merchantClient) return merchantClient
-  merchantClient = createCookieAuthApiClient({
-    baseURL,
-    useCookies: true,
-    refreshUrl: AUTH_ROUTES.refresh,
-    onRefresh: () => refreshAuthSession(baseURL),
-  })
-  return merchantClient
+  return getSharedApiClient()
 }
 
 export const useMerchantStore = create<MerchantState>((set, get) => ({

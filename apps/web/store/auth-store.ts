@@ -3,12 +3,10 @@ import { persist, createJSONStorage } from 'zustand/middleware'
 import axios from 'axios'
 import type { Profile, UserRole } from '@/lib/db-types'
 import {
-  createCookieAuthApiClient,
-  refreshAuthSession,
+  getSharedApiClient,
   ApiError,
   setStoredTokens,
   clearStoredTokens,
-  getStoredRefreshToken,
 } from '@/lib/api-client'
 import type { AxiosInstance } from 'axios'
 import {
@@ -62,17 +60,8 @@ const storage =
     ? createJSONStorage<PersistedAuthState>(() => localStorage)
     : undefined
 
-let authClient: AxiosInstance | null = null
-
 function getAuthClient(): AxiosInstance {
-  if (authClient) return authClient
-  authClient = createCookieAuthApiClient({
-    baseURL,
-    useCookies: true,
-    refreshUrl: AUTH_ROUTES.refresh,
-    onRefresh: () => refreshAuthSession(baseURL),
-  })
-  return authClient
+  return getSharedApiClient()
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -99,6 +88,9 @@ export const useAuthStore = create<AuthState>()(
           clearStoredTokens()
           if (typeof document !== 'undefined') {
             document.cookie = 'user_role=; path=/; max-age=0; SameSite=Lax'
+          }
+          if (typeof window !== 'undefined' && 'caches' in window) {
+            caches.delete('fidely-cache-v1').catch(() => {})
           }
           set({ profile: null, hasHydrated: true })
         },
