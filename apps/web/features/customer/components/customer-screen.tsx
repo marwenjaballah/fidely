@@ -37,6 +37,8 @@ export function CustomerScreen({ isMerchant = false }: CustomerScreenProps) {
     availableStores,
     activeOrders,
     loading,
+    error,
+    hydrateFromCache,
     fetchOverview,
     fetchActiveOrders,
     acknowledgeOrder,
@@ -73,6 +75,7 @@ export function CustomerScreen({ isMerchant = false }: CustomerScreenProps) {
   // Overview data fetching & pending referral join
   useEffect(() => {
     if (isAuthenticated) {
+      hydrateFromCache()
       fetchOverview()
 
       if (typeof window !== 'undefined') {
@@ -92,7 +95,7 @@ export function CustomerScreen({ isMerchant = false }: CustomerScreenProps) {
         }
       }
     }
-  }, [isAuthenticated, fetchOverview, joinStoreBySlug, toast, t])
+  }, [isAuthenticated, hydrateFromCache, fetchOverview, joinStoreBySlug, toast, t])
 
   // Poll active self-service orders every 5s
   useEffect(() => {
@@ -228,6 +231,15 @@ export function CustomerScreen({ isMerchant = false }: CustomerScreenProps) {
       <div className="min-h-screen flex flex-col items-center justify-center space-y-3">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
         <p className="text-sm text-muted-foreground">{t('loading') || 'Loading wallet...'}</p>
+      </div>
+    )
+  }
+
+  if (error && memberships.length === 0) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4">
+        <p className="text-sm font-medium text-destructive">{error}</p>
+        <Button onClick={() => fetchOverview()}>Retry</Button>
       </div>
     )
   }

@@ -89,6 +89,7 @@ export interface CustomerState {
   loading: boolean
   error: string | null
 
+  hydrateFromCache: () => void
   fetchOverview: () => Promise<void>
   fetchActiveOrders: () => Promise<CustomerActiveOrder[]>
   acknowledgeOrder: (orderId: string) => Promise<void>
@@ -129,6 +130,18 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
   activeOrders: [],
   loading: false,
   error: null,
+
+  hydrateFromCache: () => {
+    if (get().memberships.length > 0) return
+    const cached = getInitialOfflineState()
+    if (cached.memberships.length > 0) {
+      set({
+        memberships: cached.memberships,
+        activeMembership: cached.activeMembership || cached.memberships[0] || null,
+        availableStores: cached.availableStores,
+      })
+    }
+  },
 
   fetchOverview: async () => {
     // Only show loading spinner if we don't already have an offline pass cached
@@ -177,9 +190,20 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
         error: null,
       })
     } catch (err) {
-      // If we have cached offline data, retain it and gracefully handle the network drop
+      // If we have cached offline data (in memory or localStorage), retain it and gracefully handle the network drop
       if (get().memberships.length > 0) {
         set({ loading: false, error: null })
+        return
+      }
+      const cached = getInitialOfflineState()
+      if (cached.memberships.length > 0) {
+        set({
+          memberships: cached.memberships,
+          activeMembership: cached.activeMembership || cached.memberships[0] || null,
+          availableStores: cached.availableStores,
+          loading: false,
+          error: null,
+        })
         return
       }
       const message = err instanceof ApiError ? err.message : 'Failed to load loyalty overview.'
