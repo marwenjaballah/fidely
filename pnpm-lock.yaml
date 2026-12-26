@@ -345,6 +345,9 @@ importers:
       dotenv:
         specifier: ^16.4.1
         version: 16.6.1
+      prisma:
+        specifier: ^6.19.0
+        version: 6.19.3(typescript@5.7.3)
     devDependencies:
       '@repo/typescript-config':
         specifier: workspace:*
@@ -355,9 +358,6 @@ importers:
       dotenv-cli:
         specifier: ^7.3.0
         version: 7.4.4
-      prisma:
-        specifier: ^6.19.0
-        version: 6.19.3(typescript@5.7.3)
       tsc-alias:
         specifier: ^1.8.16
         version: 1.8.16
