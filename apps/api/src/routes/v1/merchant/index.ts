@@ -42,7 +42,7 @@ router.openapi(createStoreRoute, async (c) => {
   const user = requireUser(c);
   const data = c.req.valid('json');
   const service = new MerchantService(c.get('prisma'));
-  const store = await service.createStore(user.id, data);
+  const store = await service.createStore(user.id, data as Parameters<MerchantService['createStore']>[1]);
   return c.json(store, 201);
 });
 
@@ -94,7 +94,7 @@ router.openapi(createStoreStaffRoute, async (c) => {
   const { id } = c.req.valid('param');
   const data = c.req.valid('json');
   const service = new MerchantService(c.get('prisma'));
-  const staff = await service.createStoreStaff(id, user.id, data);
+  const staff = await service.createStoreStaff(id, user.id, data as Parameters<MerchantService['createStoreStaff']>[2]);
   return c.json(staff, 201);
 });
 
@@ -145,7 +145,7 @@ router.openapi(createStoreRewardRoute, async (c) => {
   const { id } = c.req.valid('param');
   const data = c.req.valid('json');
   const service = new MerchantService(c.get('prisma'));
-  const reward = await service.createStoreReward(id, user.id, data);
+  const reward = await service.createStoreReward(id, user.id, data as Parameters<MerchantService['createStoreReward']>[2]);
   return c.json(reward, 201);
 });
 
@@ -188,7 +188,7 @@ router.openapi(createStoreMenuItemRoute, async (c) => {
   const { id } = c.req.valid('param');
   const data = c.req.valid('json');
   const service = new MerchantService(c.get('prisma'));
-  const item = await service.createStoreMenuItem(id, user.id, data);
+  const item = await service.createStoreMenuItem(id, user.id, data as Parameters<MerchantService['createStoreMenuItem']>[2]);
   return c.json(item, 201);
 });
 
