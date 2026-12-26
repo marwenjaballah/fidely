@@ -26,8 +26,8 @@
     "db:reset:staging": "dotenv -e ../../.env.staging -- prisma migrate reset --force -- --environment staging",
     "db:reset:dev": "dotenv -e ../../.env.development -- prisma migrate reset --force -- --environment development",
     "db:status:dev": "dotenv -e ../../.env.development -- prisma migrate status",
-    "postinstall": "prisma generate",
-    "build": "tsc && tsc-alias",
+    "postinstall": "command -v prisma >/dev/null 2>&1 && prisma generate || true",
+    "build": "prisma generate && tsc && tsc-alias",
     "check-types": "tsc --noEmit",
     "dev": "tsc --watch"
   },
