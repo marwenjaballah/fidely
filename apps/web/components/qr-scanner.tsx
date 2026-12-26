@@ -43,8 +43,19 @@ export function QRScanner({
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const isMountedRef = useRef(true);
-  const isStartingRef = useRef(false);
+  const lifecyclePromiseRef = useRef<Promise<void>>(Promise.resolve());
   const videoObserverRef = useRef<MutationObserver | null>(null);
+  const onScanSuccessRef = useRef(onScanSuccess);
+  const onScanErrorRef = useRef(onScanError);
+
+  onScanSuccessRef.current = onScanSuccess;
+  onScanErrorRef.current = onScanError;
+
+  const enqueueLifecycle = useCallback((task: () => Promise<void>) => {
+    const next = lifecyclePromiseRef.current.then(task, task);
+    lifecyclePromiseRef.current = next.catch(() => {});
+    return next;
+  }, []);
 
   const safeStopScanner = useCallback(async () => {
     if (!scannerRef.current) return;
@@ -62,31 +73,30 @@ export function QRScanner({
   }, []);
 
   const startScanner = useCallback(
-    async (preferredCameraId?: string) => {
-      if (isStartingRef.current) return;
-      isStartingRef.current = true;
-      setIsInitializing(true);
-      setPermissionError(null);
+    (preferredCameraId?: string) =>
+      enqueueLifecycle(async () => {
+        if (!isMountedRef.current) return;
+        setIsInitializing(true);
+        setPermissionError(null);
 
-      // Verify DOM element exists
-      const containerEl = document.getElementById(containerId);
-      if (!containerEl) {
-        isStartingRef.current = false;
-        setIsInitializing(false);
-        return;
-      }
-
-      try {
-        if (!scannerRef.current) {
-          scannerRef.current = new Html5Qrcode(containerId, {
-            formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-            verbose: false,
-          });
+        // Verify DOM element exists
+        const containerEl = document.getElementById(containerId);
+        if (!containerEl) {
+          setIsInitializing(false);
+          return;
         }
 
-        // Safely stop if already active
-        await safeStopScanner();
-        if (!isMountedRef.current) return;
+        try {
+          if (!scannerRef.current) {
+            scannerRef.current = new Html5Qrcode(containerId, {
+              formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+              verbose: false,
+            });
+          }
+
+          // Safely stop if already active
+          await safeStopScanner();
+          if (!isMountedRef.current) return;
 
         // ─────────────────────────────────────────────────────────────────────
         // STEP 1: Enumerate cameras FIRST (this is the ONLY getUserMedia call).
@@ -121,12 +131,12 @@ export function QRScanner({
 
         const scanSuccessHandler = (decodedText: string) => {
           if (!isMountedRef.current) return;
-          onScanSuccess(decodedText);
+          onScanSuccessRef.current(decodedText);
         };
 
         const scanErrorHandler = (errorMessage: string) => {
-          if (onScanError && isMountedRef.current) {
-            onScanError(errorMessage);
+          if (onScanErrorRef.current && isMountedRef.current) {
+            onScanErrorRef.current(errorMessage);
           }
         };
 
@@ -224,27 +234,26 @@ export function QRScanner({
         } catch {}
 
         setIsInitializing(false);
-      } catch (err: any) {
-        console.error('Failed to start camera QR scanner:', err);
-        if (isMountedRef.current) {
-          setHasPermission(false);
-          const errorMsg =
-            err?.name === 'NotAllowedError' || err?.message?.includes('Permission')
-              ? 'Camera permission was denied. Please allow camera access in your browser settings.'
-              : err?.name === 'OverconstrainedError'
-              ? 'Camera constraint error. Please try again.'
-              : err?.message || 'Unable to start camera feed on this device.';
-          setPermissionError(errorMsg);
-          setIsInitializing(false);
+        } catch (err: unknown) {
+          console.error('Failed to start camera QR scanner:', err);
+          if (isMountedRef.current) {
+            setHasPermission(false);
+            const e = err as { name?: string; message?: string };
+            const errorMsg =
+              e?.name === 'NotAllowedError' || e?.message?.includes('Permission')
+                ? 'Camera permission was denied. Please allow camera access in your browser settings.'
+                : e?.name === 'OverconstrainedError'
+                ? 'Camera constraint error. Please try again.'
+                : e?.message || 'Unable to start camera feed on this device.';
+            setPermissionError(errorMsg);
+            setIsInitializing(false);
+          }
         }
-      } finally {
-        isStartingRef.current = false;
-      }
-    },
-    [containerId, onScanSuccess, onScanError, safeStopScanner]
+      }),
+    [containerId, enqueueLifecycle, safeStopScanner]
   );
 
-  // Initialize camera on mount
+  // Initialize camera on mount (only re-runs if containerId changes, never on callback changes)
   useEffect(() => {
     isMountedRef.current = true;
 
@@ -255,29 +264,21 @@ export function QRScanner({
 
     return () => {
       clearTimeout(timeoutId);
-      safeStopScanner();
-    };
-  }, [startScanner, safeStopScanner]);
-
-  // Teardown scanner on full unmount
-  useEffect(() => {
-    return () => {
       isMountedRef.current = false;
       videoObserverRef.current?.disconnect();
-      if (scannerRef.current) {
-        try {
-          const state = scannerRef.current.getState();
-          if (
-            state === Html5QrcodeScannerState.SCANNING ||
-            state === Html5QrcodeScannerState.PAUSED
-          ) {
-            scannerRef.current.stop().catch(() => {});
+      enqueueLifecycle(async () => {
+        await safeStopScanner();
+        if (scannerRef.current) {
+          try {
+            scannerRef.current.clear();
+          } catch {
+            // Ignore clear errors after unmount
           }
-          scannerRef.current.clear();
-        } catch {}
-      }
+          scannerRef.current = null;
+        }
+      });
     };
-  }, []);
+  }, [startScanner, safeStopScanner, enqueueLifecycle]);
 
   const handleSwitchCamera = async () => {
     if (cameras.length <= 1) return;
